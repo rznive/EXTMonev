@@ -16,10 +16,16 @@
     },
     "default_title": "EXTMonev"
   },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
   "permissions": [
     "storage",
     "scripting",
-    "tabs"
+    "tabs",
+    "alarms",
+    "notifications"
   ],
   "host_permissions": [
     "https://monev-api.maganghub.kemnaker.go.id/*",

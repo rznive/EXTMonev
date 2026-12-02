@@ -32,72 +32,192 @@
           <div class="user-name" id="el-user-name">—</div>
         </div>
       </div>
+      <button id="btn-settings" class="icon-btn" type="button" title="Pengaturan" aria-label="Pengaturan">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
     </div>
 
-    <div class="period-bar">
-      <span class="period-label">Periode aktif</span>
-      <span id="el-period" class="period-val">—</span>
+    <div id="view-dashboard">
+      <div class="period-bar">
+        <span class="period-label" id="el-period-label">Periode aktif</span>
+        <span id="el-period" class="period-val">—</span>
+      </div>
+
+      <div class="day-grid">
+        <div class="day-card">
+          <div class="day-num" id="el-total-hari">—</div>
+          <div class="day-lbl">Hari Kerja</div>
+        </div>
+        <div class="day-card accent-green">
+          <div class="day-num" id="el-hadir">—</div>
+          <div class="day-lbl">Hadir</div>
+        </div>
+        <div class="day-card accent-yellow">
+          <div class="day-num" id="el-cuti">—</div>
+          <div class="day-lbl">Cuti</div>
+        </div>
+        <div class="day-card accent-gray">
+          <div class="day-num" id="el-sisa">—</div>
+          <div class="day-lbl">Sisa</div>
+        </div>
+      </div>
+
+      <div id="el-today-bar" class="today-bar">
+        <span class="today-lbl">Hari ini</span>
+        <span id="el-today-val" class="today-val">—</span>
+      </div>
+
+      <div class="gaji-wrap">
+        <div class="gaji-top">
+          <div>
+            <div class="kota" id="el-kota">—</div>
+            <div class="provinsi" id="el-provinsi">—</div>
+          </div>
+          <div class="gaji-rates">
+            <div class="rate-item">
+              <span class="rate-lbl">Per bulan</span>
+              <span class="rate-val" id="el-bulanan">—</span>
+            </div>
+            <div class="rate-sep"></div>
+            <div class="rate-item">
+              <span class="rate-lbl">Per hari</span>
+              <span class="rate-val" id="el-harian">—</span>
+            </div>
+          </div>
+        </div>
+        <div class="earned-bar">
+          <span class="earned-lbl">Estimasi didapat periode ini</span>
+          <span class="earned-val" id="el-earned">—</span>
+        </div>
+      </div>
+
+      <div id="city-picker" style="display:none;">
+        <div class="picker-label">Pilih kota magang</div>
+        <select id="el-city-select" class="city-select"></select>
+      </div>
+
+      <div id="offdays-picker" class="inline-picker" style="display:none;">
+        <div class="picker-label">Pilih hari libur mingguan</div>
+        <div id="el-offdays-grid" class="dow-grid picker-dow">
+          <button type="button" class="dow-chip" data-day="MONDAY">Sen</button>
+          <button type="button" class="dow-chip" data-day="TUESDAY">Sel</button>
+          <button type="button" class="dow-chip" data-day="WEDNESDAY">Rab</button>
+          <button type="button" class="dow-chip" data-day="THURSDAY">Kam</button>
+          <button type="button" class="dow-chip" data-day="FRIDAY">Jum</button>
+          <button type="button" class="dow-chip" data-day="SATURDAY">Sab</button>
+          <button type="button" class="dow-chip" data-day="SUNDAY">Min</button>
+        </div>
+        <button id="btn-apply-offdays" class="btn-save picker-save" type="button">Terapkan hari libur</button>
+      </div>
     </div>
 
-    <div class="day-grid">
-      <div class="day-card">
-        <div class="day-num" id="el-total-hari">—</div>
-        <div class="day-lbl">Hari Kerja</div>
+    <div id="view-settings" class="settings-wrap" style="display:none;">
+      <div class="settings-header">
+        <span class="settings-title">Pengaturan Akun</span>
+        <button id="btn-reset-cfg" class="btn-link" type="button">Reset Otomatis</button>
       </div>
-      <div class="day-card accent-green">
-        <div class="day-num" id="el-hadir">—</div>
-        <div class="day-lbl">Hadir</div>
-      </div>
-      <div class="day-card accent-yellow">
-        <div class="day-num" id="el-cuti">—</div>
-        <div class="day-lbl">Cuti</div>
-      </div>
-      <div class="day-card accent-gray">
-        <div class="day-num" id="el-sisa">—</div>
-        <div class="day-lbl">Sisa</div>
-      </div>
-    </div>
 
-    <div id="el-today-bar" class="today-bar">
-      <span class="today-lbl">Hari ini</span>
-      <span id="el-today-val" class="today-val">—</span>
-    </div>
+      <div class="cfg-group">
+        <label class="cfg-label" for="cfg-period-mode">Periode Perhitungan</label>
+        <select id="cfg-period-mode" class="cfg-input">
+          <option value="auto">Otomatis (dari API / Klaim)</option>
+          <option value="cutoff">Tanggal Cut-off Bulanan</option>
+          <option value="manual">Rentang Tanggal Manual</option>
+        </select>
 
-    <div class="gaji-wrap">
-      <div class="gaji-top">
+        <div id="cfg-cutoff-row" class="cfg-subrow" style="display:none;">
+          <label class="cfg-sublabel" for="cfg-cutoff-day">Mulai setiap tanggal (1–31)</label>
+          <input id="cfg-cutoff-day" class="cfg-input" type="number" min="1" max="31" value="1" />
+        </div>
+
+        <div id="cfg-manual-row" class="cfg-subrow cfg-two-col" style="display:none;">
+          <div>
+            <label class="cfg-sublabel" for="cfg-manual-start">Mulai</label>
+            <input id="cfg-manual-start" class="cfg-input" type="date" />
+          </div>
+          <div>
+            <label class="cfg-sublabel" for="cfg-manual-end">Selesai</label>
+            <input id="cfg-manual-end" class="cfg-input" type="date" />
+          </div>
+        </div>
+      </div>
+
+      <div class="cfg-group">
+        <div class="cfg-row-between">
+          <span class="cfg-label">Hari Libur Mingguan</span>
+          <label class="cfg-check">
+            <input id="cfg-offdays-auto" type="checkbox" checked />
+            <span>Ikuti API</span>
+          </label>
+        </div>
+        <div id="cfg-dow-grid" class="dow-grid">
+          <button type="button" class="dow-chip" data-day="MONDAY">Sen</button>
+          <button type="button" class="dow-chip" data-day="TUESDAY">Sel</button>
+          <button type="button" class="dow-chip" data-day="WEDNESDAY">Rab</button>
+          <button type="button" class="dow-chip" data-day="THURSDAY">Kam</button>
+          <button type="button" class="dow-chip" data-day="FRIDAY">Jum</button>
+          <button type="button" class="dow-chip" data-day="SATURDAY">Sab</button>
+          <button type="button" class="dow-chip" data-day="SUNDAY">Min</button>
+        </div>
+      </div>
+
+      <div class="cfg-group">
+        <label class="cfg-label" for="cfg-extra-holiday-input">Libur Tambahan / Cuti Bersama</label>
+        <div class="cfg-inline">
+          <input id="cfg-extra-holiday-input" class="cfg-input" type="date" />
+          <button id="btn-add-holiday" class="btn-secondary" type="button">Tambah</button>
+        </div>
+        <div id="cfg-holiday-chips" class="chip-list"></div>
+      </div>
+
+      <div class="cfg-group cfg-two-col">
         <div>
-          <div class="kota" id="el-kota">—</div>
-          <div class="provinsi" id="el-provinsi">—</div>
+          <label class="cfg-label" for="cfg-max-leave">Maks. Cuti Dibayar</label>
+          <input id="cfg-max-leave" class="cfg-input" type="number" min="0" max="31" value="3" />
         </div>
-        <div class="gaji-rates">
-          <div class="rate-item">
-            <span class="rate-lbl">Per bulan</span>
-            <span class="rate-val" id="el-bulanan">—</span>
-          </div>
-          <div class="rate-sep"></div>
-          <div class="rate-item">
-            <span class="rate-lbl">Per hari</span>
-            <span class="rate-val" id="el-harian">—</span>
-          </div>
+        <div>
+          <label class="cfg-label" for="cfg-city-override">Kota Magang (UMK)</label>
+          <select id="cfg-city-override" class="cfg-input"></select>
         </div>
       </div>
-      <div class="earned-bar">
-        <span class="earned-lbl">Estimasi didapat periode ini</span>
-        <span class="earned-val" id="el-earned">—</span>
-      </div>
-    </div>
 
-    <div id="city-picker" style="display:none;">
-      <div class="picker-label">Pilih kota magang</div>
-      <select id="el-city-select" class="city-select"></select>
+      <div class="cfg-group">
+        <div class="cfg-row-between">
+          <span class="cfg-label">Pengingat Desktop</span>
+          <label class="cfg-check">
+            <input id="cfg-reminder-enabled" type="checkbox" checked />
+            <span>Aktifkan</span>
+          </label>
+        </div>
+        <div id="cfg-reminder-controls" class="cfg-reminder-row">
+          <input id="cfg-reminder-time" class="cfg-input" type="time" value="15:40" />
+          <label class="cfg-check">
+            <input id="cfg-reminder-silent" type="checkbox" />
+            <span>Hening</span>
+          </label>
+          <button id="btn-test-notif" class="btn-secondary" type="button">Tes Notif</button>
+        </div>
+        <div id="el-test-notif-status" class="cfg-hint" style="display:none;"></div>
+      </div>
+
+      <div class="settings-actions">
+        <button id="btn-cancel-cfg" class="btn-secondary" type="button">Batal</button>
+        <button id="btn-save-cfg" class="btn-save" type="button">Simpan</button>
+      </div>
     </div>
 
     <div class="divider"></div>
 
-    <div class="coming-soon">WA Reminder — coming soon</div>
+    <div class="footer-bar">
+      <span id="el-reminder-footer" class="footer-rem">—</span>
+      <span class="coming-soon">WA Reminder — soon</span>
+    </div>
 
   </div>
 
-  <script src="popup.js"></script>
+  <script type="module" src="popup.js"></script>
 </body>
 </html>
