@@ -1,8 +1,10 @@
 import {
   ACTIVE_USER_KEY,
+  ALARM_NAME,
   CONFIG_STORAGE_KEY,
   DAY_NAMES,
   MONEV_API,
+  REMINDER_STATE_KEY,
   USER_META_STORAGE_KEY,
   addDays,
   clampedMonthDate,
@@ -15,8 +17,8 @@ import {
   toYMD,
 } from '../shared/utils.js';
 
-const $  = (id) => document.getElementById(id);
-const rp = (n)  => new Intl.NumberFormat('id-ID', {
+const $ = (id) => document.getElementById(id);
+const rp = (n) => new Intl.NumberFormat('id-ID', {
   style: 'currency', currency: 'IDR',
   minimumFractionDigits: 0, maximumFractionDigits: 0,
 }).format(n);
@@ -118,7 +120,7 @@ function resolveActivePeriod(claims, home, profile, today, userConfig) {
   const normalizedClaims = (Array.isArray(claims) ? claims : [])
     .map((c) => ({
       start: String(c?.period_start ?? '').slice(0, 10),
-      end:   String(c?.period_end   ?? '').slice(0, 10),
+      end: String(c?.period_end ?? '').slice(0, 10),
     }))
     .filter((c) => parseYMD(c.start) && parseYMD(c.end));
 
@@ -128,25 +130,25 @@ function resolveActivePeriod(claims, home, profile, today, userConfig) {
   }
 
   const homeStart = String(home?.period_start ?? '').slice(0, 10);
-  const homeEnd   = String(home?.period_end   ?? '').slice(0, 10);
+  const homeEnd = String(home?.period_end ?? '').slice(0, 10);
   if (parseYMD(homeStart) && parseYMD(homeEnd) && homeStart <= todayStr && todayStr <= homeEnd) {
     return { periodStart: homeStart, periodEnd: homeEnd, label: 'Periode aktif' };
   }
 
   if (normalizedClaims.length > 0) {
     const sorted = [...normalizedClaims].sort((a, b) => b.start.localeCompare(a.start));
-    const last   = sorted[0];
+    const last = sorted[0];
     const lastStart = parseYMD(last.start);
-    const lastEnd   = parseYMD(last.end);
+    const lastEnd = parseYMD(last.end);
 
     if (todayStr > last.end) {
       const anchorDay = lastStart.getDate();
       let start = addDays(lastEnd, 1);
-      let end   = addDays(clampedMonthDate(start.getFullYear(), start.getMonth() + 1, anchorDay), -1);
+      let end = addDays(clampedMonthDate(start.getFullYear(), start.getMonth() + 1, anchorDay), -1);
 
       for (let i = 0; i < 36 && todayStr > toYMD(end); i++) {
         start = addDays(end, 1);
-        end   = addDays(clampedMonthDate(start.getFullYear(), start.getMonth() + 1, anchorDay), -1);
+        end = addDays(clampedMonthDate(start.getFullYear(), start.getMonth() + 1, anchorDay), -1);
       }
       return { periodStart: toYMD(start), periodEnd: toYMD(end), label: 'Periode estimasi' };
     }
@@ -173,11 +175,11 @@ function countWorkingDays(from, to, offDayNames, holidaySet) {
       .filter((n) => n >= 0)
   );
   const start = new Date(from.getFullYear(), from.getMonth(), from.getDate());
-  const end   = new Date(to.getFullYear(), to.getMonth(), to.getDate());
+  const end = new Date(to.getFullYear(), to.getMonth(), to.getDate());
   if (start > end) return 0;
 
   let count = 0;
-  let cur   = start;
+  let cur = start;
   while (cur <= end) {
     const dow = cur.getDay();
     const ymd = toYMD(cur);
@@ -193,8 +195,8 @@ function getUserStorageKey(profile) {
 
 async function loadUserConfig(userKey) {
   const stored = await chrome.storage.local.get([CONFIG_STORAGE_KEY, 'monev_city_override']);
-  const all    = stored[CONFIG_STORAGE_KEY] || {};
-  const saved  = all[userKey] || {};
+  const all = stored[CONFIG_STORAGE_KEY] || {};
+  const saved = all[userKey] || {};
   const merged = { ...defaultUserConfig(), ...saved };
   if (!merged.cityOverride && stored.monev_city_override) {
     merged.cityOverride = stored.monev_city_override;
@@ -204,14 +206,14 @@ async function loadUserConfig(userKey) {
 
 async function saveUserConfig(userKey, config) {
   const stored = await chrome.storage.local.get(CONFIG_STORAGE_KEY);
-  const all    = stored[CONFIG_STORAGE_KEY] || {};
+  const all = stored[CONFIG_STORAGE_KEY] || {};
   all[userKey] = config;
   await chrome.storage.local.set({ [CONFIG_STORAGE_KEY]: all, [ACTIVE_USER_KEY]: userKey });
 }
 
 async function saveUserMeta(userKey, meta) {
   const stored = await chrome.storage.local.get(USER_META_STORAGE_KEY);
-  const all    = stored[USER_META_STORAGE_KEY] || {};
+  const all = stored[USER_META_STORAGE_KEY] || {};
   all[userKey] = meta;
   await chrome.storage.local.set({ [USER_META_STORAGE_KEY]: all, [ACTIVE_USER_KEY]: userKey });
 }
@@ -241,43 +243,44 @@ function renderDowGrid(gridEl, selectedDays, disabled) {
 }
 
 function computeStipendSummary(bulanan, totalHariKerja, hariHadir, hariCuti, maxPaidLeave) {
-  const harian       = totalHariKerja > 0 ? Math.floor(bulanan / totalHariKerja) : 0;
-  const cutiDibayar  = Math.min(hariCuti, Math.max(0, Number(maxPaidLeave) || 0));
+  const harian = totalHariKerja > 0 ? Math.floor(bulanan / totalHariKerja) : 0;
+  const cutiDibayar = Math.min(hariCuti, Math.max(0, Number(maxPaidLeave) || 0));
   const hariTerbayar = Math.min(hariHadir + cutiDibayar, totalHariKerja);
-  const earned       = (hariTerbayar === totalHariKerja && totalHariKerja > 0)
+  const earned = (hariTerbayar === totalHariKerja && totalHariKerja > 0)
     ? bulanan
     : hariTerbayar * harian;
   return { harian, earned };
 }
 
 function initSettingsUI(state) {
-  const btnSettings       = $('btn-settings');
-  const viewDashboard     = $('view-dashboard');
-  const viewSettings      = $('view-settings');
-  const selPeriodMode     = $('cfg-period-mode');
-  const rowCutoff         = $('cfg-cutoff-row');
-  const rowManual         = $('cfg-manual-row');
-  const inpCutoffDay      = $('cfg-cutoff-day');
-  const inpManualStart    = $('cfg-manual-start');
-  const inpManualEnd      = $('cfg-manual-end');
-  const chkOffAuto        = $('cfg-offdays-auto');
-  const dowGrid           = $('cfg-dow-grid');
-  const inpHoliday        = $('cfg-extra-holiday-input');
-  const btnAddHoliday     = $('btn-add-holiday');
-  const holidayListEl     = $('cfg-holiday-chips');
-  const inpMaxLeave       = $('cfg-max-leave');
-  const selCity           = $('cfg-city-override');
-  const chkRemEnabled     = $('cfg-reminder-enabled');
-  const rowRemControls    = $('cfg-reminder-controls');
-  const inpRemTime        = $('cfg-reminder-time');
-  const chkRemSilent      = $('cfg-reminder-silent');
-  const btnTestNotif      = $('btn-test-notif');
+  const btnSettings = $('btn-settings');
+  const viewDashboard = $('view-dashboard');
+  const viewSettings = $('view-settings');
+  const selPeriodMode = $('cfg-period-mode');
+  const rowCutoff = $('cfg-cutoff-row');
+  const rowManual = $('cfg-manual-row');
+  const inpCutoffDay = $('cfg-cutoff-day');
+  const inpManualStart = $('cfg-manual-start');
+  const inpManualEnd = $('cfg-manual-end');
+  const chkOffAuto = $('cfg-offdays-auto');
+  const dowGrid = $('cfg-dow-grid');
+  const inpHoliday = $('cfg-extra-holiday-input');
+  const btnAddHoliday = $('btn-add-holiday');
+  const holidayListEl = $('cfg-holiday-chips');
+  const inpMaxLeave = $('cfg-max-leave');
+  const selCity = $('cfg-city-override');
+  const chkRemEnabled = $('cfg-reminder-enabled');
+  const rowRemControls = $('cfg-reminder-controls');
+  const inpRemTime = $('cfg-reminder-time');
+  const chkRemSilent = $('cfg-reminder-silent');
+  const btnTestNotif = $('btn-test-notif');
   const elTestNotifStatus = $('el-test-notif-status');
-  const btnSave           = $('btn-save-cfg');
-  const btnCancel         = $('btn-cancel-cfg');
-  const btnReset          = $('btn-reset-cfg');
+  const elReminderSchedule = $('el-reminder-schedule');
+  const btnSave = $('btn-save-cfg');
+  const btnCancel = $('btn-cancel-cfg');
+  const btnReset = $('btn-reset-cfg');
 
-  let draftOffDays       = [];
+  let draftOffDays = [];
   let draftExtraHolidays = [];
 
   function syncPeriodModeVisibility() {
@@ -294,7 +297,7 @@ function initSettingsUI(state) {
   function syncReminderState() {
     const enabled = chkRemEnabled.checked;
     rowRemControls.classList.toggle('is-disabled', !enabled);
-    inpRemTime.disabled   = !enabled;
+    inpRemTime.disabled = !enabled;
     chkRemSilent.disabled = !enabled;
   }
 
@@ -320,31 +323,70 @@ function initSettingsUI(state) {
     }
   }
 
+  async function refreshReminderScheduleHint() {
+    try {
+      const [alarm, store] = await Promise.all([
+        chrome.alarms.get(ALARM_NAME),
+        chrome.storage.local.get(REMINDER_STATE_KEY),
+      ]);
+      const parts = [];
+      if (alarm?.scheduledTime) {
+        const d = new Date(alarm.scheduledTime);
+        const todayStr = toYMD(new Date());
+        const dayLabel = toYMD(d) === todayStr ? 'Hari ini' : fmtDate(d);
+        const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        parts.push(`Jadwal: ${dayLabel} ${hm}`);
+      } else if (chkRemEnabled.checked) {
+        parts.push('Jadwal: belum tersinkron');
+      }
+      const lastStatus = store?.[REMINDER_STATE_KEY]?.[state.userKey]?.lastStatus;
+      if (lastStatus) parts.push(`Terakhir: ${lastStatus}`);
+      if (parts.length > 0) {
+        elReminderSchedule.style.display = '';
+        elReminderSchedule.textContent = parts.join(' · ');
+      } else {
+        elReminderSchedule.style.display = 'none';
+      }
+    } catch {
+      elReminderSchedule.style.display = 'none';
+    }
+  }
+
+  async function clearTodayReminderLock() {
+    const store = await chrome.storage.local.get(REMINDER_STATE_KEY);
+    const remState = store[REMINDER_STATE_KEY] || {};
+    if (remState[state.userKey]?.lastNotifiedDate) {
+      remState[state.userKey] = { ...remState[state.userKey], lastNotifiedDate: null };
+      await chrome.storage.local.set({ [REMINDER_STATE_KEY]: remState });
+    }
+  }
+
   function loadFormFromConfig() {
     const cfg = state.userConfig;
-    selPeriodMode.value    = cfg.periodMode;
-    inpCutoffDay.value     = cfg.cutoffDay;
-    inpManualStart.value   = cfg.manualStart || state.currentPeriod.periodStart || '';
-    inpManualEnd.value     = cfg.manualEnd   || state.currentPeriod.periodEnd   || '';
-    chkOffAuto.checked     = cfg.offDaysAuto;
-    draftOffDays           = cfg.offDays.length > 0 ? [...cfg.offDays] : [...state.apiOffDays];
-    draftExtraHolidays     = [...cfg.extraHolidays];
-    inpMaxLeave.value      = cfg.maxPaidLeave;
-    chkRemEnabled.checked  = cfg.reminderEnabled;
-    inpRemTime.value       = parseTimeHHMM(cfg.reminderTime).text;
-    chkRemSilent.checked   = cfg.reminderSilent;
+    selPeriodMode.value = cfg.periodMode;
+    inpCutoffDay.value = cfg.cutoffDay;
+    inpManualStart.value = cfg.manualStart || state.currentPeriod.periodStart || '';
+    inpManualEnd.value = cfg.manualEnd || state.currentPeriod.periodEnd || '';
+    chkOffAuto.checked = cfg.offDaysAuto;
+    draftOffDays = cfg.offDays.length > 0 ? [...cfg.offDays] : [...state.apiOffDays];
+    draftExtraHolidays = [...cfg.extraHolidays];
+    inpMaxLeave.value = cfg.maxPaidLeave;
+    chkRemEnabled.checked = cfg.reminderEnabled;
+    inpRemTime.value = parseTimeHHMM(cfg.reminderTime).text;
+    chkRemSilent.checked = cfg.reminderSilent;
     elTestNotifStatus.style.display = 'none';
     populateCitySelect(selCity, state.gajiData, true, cfg.cityOverride);
     syncPeriodModeVisibility();
     syncDowChips();
     syncReminderState();
     renderHolidayChips();
+    refreshReminderScheduleHint();
   }
 
   function toggleSettings(open) {
     const show = typeof open === 'boolean' ? open : viewSettings.style.display === 'none';
     if (show) loadFormFromConfig();
-    viewSettings.style.display  = show ? '' : 'none';
+    viewSettings.style.display = show ? '' : 'none';
     viewDashboard.style.display = show ? 'none' : '';
     btnSettings.classList.toggle('active', show);
   }
@@ -384,8 +426,8 @@ function initSettingsUI(state) {
 
   btnTestNotif.addEventListener('click', async () => {
     elTestNotifStatus.style.display = '';
-    elTestNotifStatus.className     = 'cfg-hint';
-    elTestNotifStatus.textContent   = 'Mengirim notifikasi tes...';
+    elTestNotifStatus.className = 'cfg-hint';
+    elTestNotifStatus.textContent = 'Mengirim notifikasi tes...';
     try {
       const res = await chrome.runtime.sendMessage({
         type: 'TEST_NOTIFICATION',
@@ -395,42 +437,48 @@ function initSettingsUI(state) {
       if (res?.ok) {
         elTestNotifStatus.textContent = 'Notifikasi tes terkirim! Cek pojok layar / Notification Center.';
       } else {
-        elTestNotifStatus.className   = 'cfg-hint is-error';
+        elTestNotifStatus.className = 'cfg-hint is-error';
         elTestNotifStatus.textContent = `Gagal mengirim: ${res?.error || 'unknown error'}`;
       }
     } catch (err) {
-      elTestNotifStatus.className   = 'cfg-hint is-error';
+      elTestNotifStatus.className = 'cfg-hint is-error';
       elTestNotifStatus.textContent = `Gagal mengirim: ${err?.message || err}`;
     }
   });
 
   btnSave.addEventListener('click', async () => {
+    const prevTime = state.userConfig.reminderTime;
+    const prevEnabled = state.userConfig.reminderEnabled;
     const nextConfig = {
-      periodMode:      selPeriodMode.value,
-      cutoffDay:       Math.min(31, Math.max(1, parseInt(inpCutoffDay.value, 10) || 1)),
-      manualStart:     inpManualStart.value,
-      manualEnd:       inpManualEnd.value,
-      offDaysAuto:     chkOffAuto.checked,
-      offDays:         [...draftOffDays],
-      extraHolidays:   [...draftExtraHolidays],
-      maxPaidLeave:    Math.max(0, parseInt(inpMaxLeave.value, 10) || 0),
-      cityOverride:    selCity.value,
+      periodMode: selPeriodMode.value,
+      cutoffDay: Math.min(31, Math.max(1, parseInt(inpCutoffDay.value, 10) || 1)),
+      manualStart: inpManualStart.value,
+      manualEnd: inpManualEnd.value,
+      offDaysAuto: chkOffAuto.checked,
+      offDays: [...draftOffDays],
+      extraHolidays: [...draftExtraHolidays],
+      maxPaidLeave: Math.max(0, parseInt(inpMaxLeave.value, 10) || 0),
+      cityOverride: selCity.value,
       reminderEnabled: chkRemEnabled.checked,
-      reminderTime:    parseTimeHHMM(inpRemTime.value).text,
-      reminderSilent:  chkRemSilent.checked,
+      reminderTime: parseTimeHHMM(inpRemTime.value).text,
+      reminderSilent: chkRemSilent.checked,
     };
+    if (nextConfig.reminderTime !== prevTime || (!prevEnabled && nextConfig.reminderEnabled)) {
+      await clearTodayReminderLock();
+    }
     state.userConfig = nextConfig;
     await saveUserConfig(state.userKey, nextConfig);
-    chrome.runtime.sendMessage({ type: 'SYNC_REMINDER' }).catch(() => {});
+    await chrome.runtime.sendMessage({ type: 'SYNC_REMINDER' }).catch(() => { });
     state.renderDashboard();
     toggleSettings(false);
   });
 
   btnReset.addEventListener('click', async () => {
+    await clearTodayReminderLock();
     state.userConfig = defaultUserConfig();
     await saveUserConfig(state.userKey, state.userConfig);
     await chrome.storage.local.remove('monev_city_override');
-    chrome.runtime.sendMessage({ type: 'SYNC_REMINDER' }).catch(() => {});
+    await chrome.runtime.sendMessage({ type: 'SYNC_REMINDER' }).catch(() => { });
     state.renderDashboard();
     toggleSettings(false);
   });
@@ -464,7 +512,7 @@ async function main() {
   showState('state-main');
   $('el-user-name').textContent = profile.name || profile.email || '—';
 
-  const userKey    = getUserStorageKey(profile);
+  const userKey = getUserStorageKey(profile);
   const userConfig = await loadUserConfig(userKey);
   const { hasApiOffDays, offDays: apiOffDays } = resolveApiOffDays(profile);
 
@@ -480,26 +528,26 @@ async function main() {
     .filter((d) => Boolean(parseYMD(d)));
 
   await saveUserMeta(userKey, { apiOffDays, apiHolidayDates });
-  chrome.runtime.sendMessage({ type: 'SYNC_REMINDER' }).catch(() => {});
+  chrome.runtime.sendMessage({ type: 'SYNC_REMINDER' }).catch(() => { });
 
   const state = {
     gajiData,
     profile,
     home,
     attendances: Array.isArray(attendances) ? attendances : [],
-    claims:      Array.isArray(claims) ? claims : [],
+    claims: Array.isArray(claims) ? claims : [],
     userKey,
     userConfig,
     hasApiOffDays,
     apiOffDays,
     apiHolidayDates,
     currentPeriod: { periodStart: '', periodEnd: '' },
-    renderDashboard: () => {},
+    renderDashboard: () => { },
   };
 
   let inlineOffDays = [];
   const offDaysPicker = $('offdays-picker');
-  const offDaysGrid   = $('el-offdays-grid');
+  const offDaysGrid = $('el-offdays-grid');
 
   for (const chip of offDaysGrid.querySelectorAll('.dow-chip')) {
     chip.addEventListener('click', () => {
@@ -513,22 +561,22 @@ async function main() {
 
   $('btn-apply-offdays').addEventListener('click', async () => {
     state.userConfig.offDaysAuto = false;
-    state.userConfig.offDays     = [...inlineOffDays];
+    state.userConfig.offDays = [...inlineOffDays];
     await saveUserConfig(state.userKey, state.userConfig);
-    chrome.runtime.sendMessage({ type: 'SYNC_REMINDER' }).catch(() => {});
+    chrome.runtime.sendMessage({ type: 'SYNC_REMINDER' }).catch(() => { });
     renderDashboard();
   });
 
   function renderDashboard() {
-    const today      = new Date();
+    const today = new Date();
     const todayLocal = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-    const todayStr   = toYMD(todayLocal);
+    const todayStr = toYMD(todayLocal);
 
     const period = resolveActivePeriod(state.claims, state.home, state.profile, todayLocal, state.userConfig);
     state.currentPeriod = period;
 
     const periodStart = parseYMD(period.periodStart);
-    const periodEnd   = parseYMD(period.periodEnd);
+    const periodEnd = parseYMD(period.periodEnd);
 
     $('el-period-label').textContent = period.label;
     $('el-period').textContent = periodStart && periodEnd
@@ -552,64 +600,64 @@ async function main() {
 
     let totalHariKerja = 0;
     let hariSudahLewat = 0;
-    let hariSisa       = 0;
+    let hariSisa = 0;
     if (periodStart && periodEnd) {
-      const capEnd   = todayLocal < periodEnd ? todayLocal : periodEnd;
+      const capEnd = todayLocal < periodEnd ? todayLocal : periodEnd;
       totalHariKerja = countWorkingDays(periodStart, periodEnd, offDays, holidaySet);
-      hariSudahLewat = countWorkingDays(periodStart, capEnd,    offDays, holidaySet);
-      hariSisa       = Math.max(0, totalHariKerja - hariSudahLewat);
+      hariSudahLewat = countWorkingDays(periodStart, capEnd, offDays, holidaySet);
+      hariSisa = Math.max(0, totalHariKerja - hariSudahLewat);
     }
 
     const fromStr = period.periodStart;
-    const toStr   = period.periodEnd;
-    const list    = state.attendances.filter((a) => {
+    const toStr = period.periodEnd;
+    const list = state.attendances.filter((a) => {
       const d = String(a?.date ?? '').slice(0, 10);
       return d >= fromStr && d <= toStr;
     });
 
     const hariHadir = list.filter((a) => (a.status || '').toUpperCase() === 'PRESENT').length;
-    const hariCuti  = list.filter((a) => (a.status || '').toUpperCase() === 'ON_LEAVE').length;
+    const hariCuti = list.filter((a) => (a.status || '').toUpperCase() === 'ON_LEAVE').length;
 
     $('el-total-hari').textContent = totalHariKerja;
-    $('el-hadir').textContent      = hariHadir;
-    $('el-cuti').textContent       = hariCuti;
-    $('el-sisa').textContent       = hariSisa;
+    $('el-hadir').textContent = hariHadir;
+    $('el-cuti').textContent = hariCuti;
+    $('el-sisa').textContent = hariSisa;
 
-    const todayVal      = $('el-today-val');
-    const todayDowName  = DAY_NAMES[todayLocal.getDay()];
-    const todayAtt      = list.find((a) => String(a?.date ?? '').slice(0, 10) === todayStr);
-    const todayStatus   = (todayAtt?.status || '').toUpperCase();
+    const todayVal = $('el-today-val');
+    const todayDowName = DAY_NAMES[todayLocal.getDay()];
+    const todayAtt = list.find((a) => String(a?.date ?? '').slice(0, 10) === todayStr);
+    const todayStatus = (todayAtt?.status || '').toUpperCase();
     const hasAttendance = state.home ? Boolean(state.home.has_attendance) : todayStatus === 'PRESENT';
-    const isOnLeave     = todayStatus === 'ON_LEAVE';
-    const isOffDay      = state.userConfig.offDaysAuto && state.home
+    const isOnLeave = todayStatus === 'ON_LEAVE';
+    const isOffDay = state.userConfig.offDaysAuto && state.home
       ? (state.home.is_scheduled_off_day || offDays.includes(todayDowName))
       : offDays.includes(todayDowName);
-    const isHoliday     = Boolean(state.home?.is_holiday) || holidaySet.has(todayStr);
+    const isHoliday = Boolean(state.home?.is_holiday) || holidaySet.has(todayStr);
 
     if (hasAttendance) {
       todayVal.textContent = 'Sudah absen';
-      todayVal.className   = 'today-val today-hadir';
+      todayVal.className = 'today-val today-hadir';
     } else if (isOnLeave) {
       todayVal.textContent = 'Cuti';
-      todayVal.className   = 'today-val today-libur';
+      todayVal.className = 'today-val today-libur';
     } else if (isOffDay || isHoliday) {
       todayVal.textContent = 'Libur';
-      todayVal.className   = 'today-val today-libur';
+      todayVal.className = 'today-val today-libur';
     } else if (state.home && !state.home.active_internship) {
       todayVal.textContent = 'Tidak aktif';
-      todayVal.className   = 'today-val today-libur';
+      todayVal.className = 'today-val today-libur';
     } else {
       todayVal.textContent = 'Belum absen';
-      todayVal.className   = 'today-val today-belum';
+      todayVal.className = 'today-val today-belum';
     }
 
     const remFooter = $('el-reminder-footer');
     if (state.userConfig.reminderEnabled) {
       remFooter.textContent = `Pengingat: ${parseTimeHHMM(state.userConfig.reminderTime).text}`;
-      remFooter.className   = 'footer-rem is-on';
+      remFooter.className = 'footer-rem is-on';
     } else {
       remFooter.textContent = 'Pengingat: Nonaktif';
-      remFooter.className   = 'footer-rem';
+      remFooter.className = 'footer-rem';
     }
 
     const cityRaw = state.userConfig.cityOverride
@@ -621,21 +669,21 @@ async function main() {
 
     if (stipend) {
       $('city-picker').style.display = 'none';
-      $('el-kota').textContent       = stipend.kota;
-      $('el-provinsi').textContent   = stipend.provinsi;
+      $('el-kota').textContent = stipend.kota;
+      $('el-provinsi').textContent = stipend.provinsi;
       const bulanan = stipend.uang_saku;
       const { harian, earned } = computeStipendSummary(
         bulanan, totalHariKerja, hariHadir, hariCuti, state.userConfig.maxPaidLeave
       );
       $('el-bulanan').textContent = rp(bulanan);
-      $('el-harian').textContent  = rp(harian);
-      $('el-earned').textContent  = rp(earned);
+      $('el-harian').textContent = rp(harian);
+      $('el-earned').textContent = rp(earned);
     } else {
-      $('el-kota').textContent     = cityRaw || 'Tidak diketahui';
+      $('el-kota').textContent = cityRaw || 'Tidak diketahui';
       $('el-provinsi').textContent = '?';
-      $('el-bulanan').textContent  = '—';
-      $('el-harian').textContent   = '—';
-      $('el-earned').textContent   = '—';
+      $('el-bulanan').textContent = '—';
+      $('el-harian').textContent = '—';
+      $('el-earned').textContent = '—';
       const sel = $('el-city-select');
       populateCitySelect(sel, state.gajiData, false, '');
       $('city-picker').style.display = '';

@@ -1,9 +1,11 @@
 import {
   ACTIVE_USER_KEY,
+  ALARM_NAME,
   CONFIG_STORAGE_KEY,
   DAY_NAMES,
   MONEV_API,
   MONEV_URL,
+  REMINDER_STATE_KEY,
   USER_META_STORAGE_KEY,
   computeNextAlarmTimestamp,
   defaultUserConfig,
@@ -13,9 +15,8 @@ import {
   toYMD,
 } from './shared/utils.js';
 
-const ALARM_NAME = 'monev-daily-reminder';
-const REMINDER_STATE_KEY = 'monev_reminder_state_v1';
 let _iconDataUrl = null;
+let _syncQueue = Promise.resolve();
 
 async function getNotificationIconUrl() {
   if (_iconDataUrl) return _iconDataUrl;
@@ -45,12 +46,28 @@ async function getActiveReminderTarget() {
   return { userKey, config, meta };
 }
 
-async function syncReminderAlarm() {
-  const { config } = await getActiveReminderTarget();
-  await chrome.alarms.clear(ALARM_NAME);
-  if (!config.reminderEnabled) return;
-  const when = computeNextAlarmTimestamp(new Date(), config.reminderTime);
-  await chrome.alarms.create(ALARM_NAME, { when });
+function syncReminderAlarm(minDelayMs = 0) {
+  _syncQueue = _syncQueue.then(async () => {
+    const { config } = await getActiveReminderTarget();
+    await chrome.alarms.clear(ALARM_NAME);
+    if (!config.reminderEnabled) return;
+    const baseNow = new Date(Date.now() + minDelayMs);
+    const when = computeNextAlarmTimestamp(baseNow, config.reminderTime);
+    await chrome.alarms.create(ALARM_NAME, { when });
+  }).catch(() => { });
+  return _syncQueue;
+}
+
+async function saveReminderStatus(userKey, statusText, notifiedDate = null) {
+  const store = await chrome.storage.local.get(REMINDER_STATE_KEY);
+  const remState = store[REMINDER_STATE_KEY] || {};
+  const prev = remState[userKey] || {};
+  remState[userKey] = {
+    lastNotifiedDate: notifiedDate ?? prev.lastNotifiedDate ?? null,
+    lastStatus: statusText,
+    lastCheckAt: Date.now(),
+  };
+  await chrome.storage.local.set({ [REMINDER_STATE_KEY]: remState });
 }
 
 async function showNotification({ id, title, message, silent }) {
@@ -89,7 +106,7 @@ async function fetchLiveHomeStatus() {
 }
 
 async function handleDailyAlarm() {
-  await syncReminderAlarm();
+  await syncReminderAlarm(5 * 60 * 1000);
 
   const { userKey, config, meta } = await getActiveReminderTarget();
   if (!config.reminderEnabled) return;
@@ -97,9 +114,8 @@ async function handleDailyAlarm() {
   const now = new Date();
   const todayStr = toYMD(now);
   const { hour, minute, text } = parseTimeHHMM(config.reminderTime);
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
-  const targetMinutes = hour * 60 + minute;
-  if (nowMinutes < targetMinutes) return;
+  const targetToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minute, 0, 0);
+  if (targetToday.getTime() - now.getTime() > 5 * 60 * 1000) return;
 
   const stateStore = await chrome.storage.local.get(REMINDER_STATE_KEY);
   const remState = stateStore[REMINDER_STATE_KEY] || {};
@@ -108,26 +124,37 @@ async function handleDailyAlarm() {
   const todayDow = DAY_NAMES[now.getDay()];
   const offDays = config.offDaysAuto ? (meta.apiOffDays || []) : (config.offDays || []);
   const holidaySet = new Set([...(meta.apiHolidayDates || []), ...(config.extraHolidays || [])]);
-  if (offDays.includes(todayDow) || holidaySet.has(todayStr)) return;
+  if (offDays.includes(todayDow) || holidaySet.has(todayStr)) {
+    await saveReminderStatus(userKey, 'Dilewati: hari libur');
+    return;
+  }
 
   const home = await fetchLiveHomeStatus();
-  let message = `Waktunya cek & isi kehadiran Monev hari ini (${text}). Klik untuk buka.`;
+  let message = `Waktunya cek & isi kehadiran hari ini (${text}). Klik untuk buka.`;
   if (home) {
-    if (home.has_attendance) return;
-    if (home.is_holiday || (config.offDaysAuto && home.is_scheduled_off_day)) return;
-    if (!home.active_internship) return;
-    message = `Belum terdeteksi absen Monev hari ini (${text}). Klik untuk buka Kemnaker Monev.`;
+    if (home.has_attendance) {
+      await saveReminderStatus(userKey, 'Dilewati: sudah absen');
+      return;
+    }
+    if (home.is_holiday || (config.offDaysAuto && home.is_scheduled_off_day)) {
+      await saveReminderStatus(userKey, 'Dilewati: hari libur');
+      return;
+    }
+    if (!home.active_internship) {
+      await saveReminderStatus(userKey, 'Dilewati: magang tidak aktif');
+      return;
+    }
+    message = `Belum terdeteksi absen hari ini (${text}). Klik untuk buka MONEVKemnaker.`;
   }
 
   await showNotification({
-    id: `monev-reminder-${todayStr}`,
-    title: 'Pengingat Isi Monev',
+    id: `monev-reminder-${todayStr}-${Date.now()}`,
+    title: 'Reminder MONEVKemnaker',
     message,
     silent: config.reminderSilent,
   });
 
-  remState[userKey] = { lastNotifiedDate: todayStr };
-  await chrome.storage.local.set({ [REMINDER_STATE_KEY]: remState });
+  await saveReminderStatus(userKey, `Terkirim (${toYMD(now)} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')})`, todayStr);
 }
 
 async function openOrFocusMonevTab() {
@@ -181,8 +208,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     const { text } = parseTimeHHMM(msg.time);
     showNotification({
       id: `monev-test-${Date.now()}`,
-      title: 'EXTMonev | TES NOTIFIKASI',
-      message: `pengingat jam ${text}. Klik notifikasi untuk buka KEMNAKERMONEV.`,
+      title: 'EXTMonev',
+      message: `Contoh pengingat jam ${text}. Klik notifikasi untuk buka MONEVKemnaker.`,
       silent: msg.silent,
     })
       .then(() => sendResponse({ ok: true }))

@@ -5,6 +5,8 @@ export const MONEV_URL    = `https://${MONEV_ORIGIN}`;
 export const CONFIG_STORAGE_KEY    = 'monev_configs_v1';
 export const USER_META_STORAGE_KEY = 'monev_user_meta_v1';
 export const ACTIVE_USER_KEY       = 'monev_active_user';
+export const REMINDER_STATE_KEY    = 'monev_reminder_state_v1';
+export const ALARM_NAME            = 'monev-daily-reminder';
 
 export const DAY_NAMES = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
 export const DAY_ALIASES = {

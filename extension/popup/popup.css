@@ -397,6 +397,7 @@ html, body {
   font-weight: 500;
 }
 .cfg-hint.is-error { color: var(--red); }
+.cfg-hint.is-muted { color: var(--text-3); font-weight: 400; }
 .btn-secondary {
   background: var(--bg);
   border-color: var(--border2);
